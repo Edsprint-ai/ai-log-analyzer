@@ -1,6 +1,8 @@
 
 import express from "express";
 import multer from "multer";
+import { parseLog } from "./parse-log.js";
+import { runRules } from "./rules.js";
 
 const app = express();
 app.use((_req, res, next) => {
@@ -50,10 +52,23 @@ app.post("/uploads", (req, res) => {
 
     console.log("Received:", file.originalname);
 
+    const content = file.buffer.toString("utf-8");
+    const { entries, unparsed } = parseLog(content);
+    const alerts = runRules(entries);
+
     res.json({
-      message: "File received successfully",
+      message: "File analyzed successfully",
       filename: file.originalname,
       size: file.size,
+      linesParsed: entries.length,
+      linesSkipped: unparsed.length,
+      alerts: alerts.map((alert) => ({
+        line: alert.line,
+        rule: alert.rule,
+        name: alert.name,
+        detail: alert.detail,
+        raw: alert.entry.raw,
+      })),
     });
   });
 });
