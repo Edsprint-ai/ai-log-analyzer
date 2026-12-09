@@ -3,6 +3,7 @@ import express from "express";
 import multer from "multer";
 import { parseLog } from "./parse-log.js";
 import { runRules } from "./rules.js";
+import { groupFindings } from "./group-findings.js";
 
 const app = express();
 app.use((_req, res, next) => {
@@ -55,6 +56,7 @@ app.post("/uploads", (req, res) => {
     const content = file.buffer.toString("utf-8");
     const { entries, unparsed } = parseLog(content);
     const alerts = runRules(entries);
+    const findings = groupFindings(alerts);
 
     res.json({
       message: "File analyzed successfully",
@@ -62,6 +64,7 @@ app.post("/uploads", (req, res) => {
       size: file.size,
       linesParsed: entries.length,
       linesSkipped: unparsed.length,
+      findings,
       alerts: alerts.map((alert) => ({
         line: alert.line,
         rule: alert.rule,

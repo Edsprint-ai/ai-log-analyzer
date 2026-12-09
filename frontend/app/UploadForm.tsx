@@ -10,12 +10,33 @@ interface Alert {
   raw: string;
 }
 
+
+interface Evidence {
+  line: number;
+  raw: string;
+  timestamp: string;
+  detail: string;
+  secondaryMatches: string[];
+}
+
+interface Finding {
+  id: string;
+  rule: string;
+  severity: "HIGH" | "MEDIUM" | "LOW";
+  ip: string;
+  startTime: string;
+  endTime: string;
+  evidence: Evidence[];
+}
+
+
 interface AnalyzeResult {
   filename: string;
   size: number;
   linesParsed: number;
   linesSkipped: number;
   alerts: Alert[];
+  findings: Finding[];
 }
 
 export default function UploadForm() {
@@ -106,42 +127,83 @@ return (
       </p>
     )}
 
-    {result && (
-      <div className="mt-6">
-        <p className="text-sm text-slate-400">
-          Parsed {result.linesParsed} lines
-          {result.linesSkipped > 0 && ` (skipped ${result.linesSkipped} unreadable)`}
-          {" "}from {result.filename}. Found{" "}
-          <span className="font-semibold text-white">{result.alerts.length}</span> alert
-          {result.alerts.length === 1 ? "" : "s"}.
-        </p>
+    
+{result && (
+  <div className="mt-6">
+    <p className="text-sm text-slate-400">
+      Parsed {result.linesParsed} lines from {result.filename}.
+      Found{" "}
+      <span className="font-semibold text-white">
+        {result.findings.length}
+      </span>{" "}
+      grouped findings.
+    </p>
 
-        {result.alerts.length > 0 && (
-          <ul className="mt-4 space-y-3">
-            {result.alerts.map((alert, i) => (
-              <li
-                key={`${alert.line}-${alert.rule}-${i}`}
-                className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-amber-300">
-                    line {alert.line} · {alert.rule}
-                  </span>
-                  <span className="text-xs font-semibold uppercase tracking-wide text-amber-200">
-                    {alert.name}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-slate-300">{alert.detail}</p>
-                <p className="mt-2 truncate font-mono text-xs text-slate-500">
-                  {alert.raw}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+    {result.findings.length === 0 && (
+      <p className="mt-4 text-sm text-slate-400">
+        No suspicious findings detected.
+      </p>
     )}
-  </section>
-);
 
+    <div className="mt-4 space-y-3">
+      {result.findings.map((finding) => (
+        <details
+          key={finding.id}
+          className="rounded-lg border border-slate-700 bg-slate-800/60 p-4"
+        >
+          <summary className="flex cursor-pointer items-center justify-between gap-3">
+            <div>
+              <h3 className="font-semibold text-white">
+                {finding.id} — {finding.rule}
+              </h3>
+              <p className="mt-1 text-xs text-slate-400">
+                IP: {finding.ip} · {finding.evidence.length} evidence
+                line(s)
+              </p>
+            </div>
+
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                finding.severity === "HIGH"
+                  ? "bg-red-500/15 text-red-300"
+                  : finding.severity === "MEDIUM"
+                  ? "bg-amber-500/15 text-amber-300"
+                  : "bg-blue-500/15 text-blue-300"
+              }`}
+            >
+              {finding.severity}
+            </span>
+          </summary>
+
+          <div className="mt-4 space-y-3 border-t border-slate-700 pt-4">
+            {finding.evidence.map((evidence) => (
+              <div
+                key={evidence.line}
+                className="rounded-lg bg-slate-950/60 p-3"
+              >
+                <p className="text-xs text-teal-300">
+                  Line {evidence.line} ·{" "}
+                  {new Date(evidence.timestamp).toLocaleString("en-US", {
+                    timeZone: "UTC",
+                    timeZoneName: "short",
+                  })}
+                </p>
+
+                <p className="mt-2 text-sm text-slate-300">
+                  {evidence.detail}
+                </p>
+
+                <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all font-mono text-xs text-slate-400">
+                  {evidence.raw}
+                </pre>
+              </div>
+            ))}
+          </div>
+        </details>
+      ))}
+    </div>
+  </div>
+)}
+</section>
+);
 }
