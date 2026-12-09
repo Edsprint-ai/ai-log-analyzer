@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import InvestigationTimeline from "./InvestigationTimeline";
 
 interface Alert {
   line: number;
@@ -202,6 +203,7 @@ return (
         </details>
       ))}
     </div>
+    <InvestigationTimeline findings={result.findings} />
   </div>
 )}
 </section>
