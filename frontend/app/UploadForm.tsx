@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import InvestigationTimeline from "./InvestigationTimeline";
+import SavedInvestigations from "./SavedInvestigations";
 
 interface Alert {
   line: number;
@@ -80,6 +81,41 @@ export default function UploadForm() {
       setLoading(false);
     }
   };
+
+
+const handleOpenSaved = async (uploadId: string) => {
+  setLoading(true);
+  setError(null);
+  setResult(null);
+
+  try {
+    const response = await fetch(
+      `http://localhost:4000/uploads/${uploadId}`
+    );
+
+    if (!response.ok) {
+      throw new Error("Could not open saved investigation");
+    }
+
+    const data = await response.json();
+
+    setResult({
+      filename: data.upload.filename,
+      size: data.upload.file_size,
+      linesParsed: data.upload.lines_parsed,
+      linesSkipped: data.upload.lines_skipped,
+      findings: data.findings,
+      alerts: [],
+    });
+  } catch (err) {
+    setError(
+      err instanceof Error ? err.message : "Failed to open investigation"
+    );
+  } finally {
+    setLoading(false);
+  }
+};
+
 
 return (
   <section className="rounded-2xl border border-slate-700 bg-slate-900 p-8 shadow-xl">
@@ -206,6 +242,7 @@ return (
     <InvestigationTimeline findings={result.findings} />
   </div>
 )}
+<SavedInvestigations onOpen={handleOpenSaved} />
 </section>
 );
 }

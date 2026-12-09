@@ -201,6 +201,130 @@ app.post("/uploads", (req, res) => {
   });
 });
 
+
+app.get("/uploads", async (_req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT
+        u.id,
+        u.filename,
+        u.uploaded_at,
+        u.lines_parsed,
+        u.lines_skipped,
+        COUNT(f.id)::int AS findings_count
+       FROM uploads u
+       LEFT JOIN findings f ON f.upload_id = u.id
+       GROUP BY u.id
+       ORDER BY u.uploaded_at DESC, u.id DESC`
+    );
+
+    res.json({ uploads: result.rows });
+  } catch (error) {
+    console.error("Failed to retrieve uploads:", error);
+    res.status(500).json({
+      error: "Could not retrieve saved uploads",
+    });
+  }
+});
+
+
+app.get("/uploads/:id", async (req, res) => {
+  const uploadId = req.params.id;
+
+  if (!uploadId || !/^[1-9]\d*$/.test(uploadId)) {
+    res.status(400).json({ error: "Invalid upload ID" });
+    return;
+  }
+
+  try {
+    const uploadResult = await db.query(
+      "SELECT * FROM uploads WHERE id = $1",
+      [uploadId]
+    );
+
+    if (uploadResult.rows.length === 0) {
+      res.status(404).json({ error: "Upload not found" });
+      return;
+    }
+
+    const findingsResult = await db.query(
+      `SELECT
+         f.id AS database_id,
+         f.finding_key AS id,
+         f.rule_id AS rule,
+         f.severity,
+         f.ip,
+         f.start_time AS "startTime",
+         f.end_time AS "endTime",
+         e.line_number AS "line",
+         e.raw_line AS "raw",
+         e.event_time AS "timestamp",
+         e.detail,
+         e.secondary_matches AS "secondaryMatches"
+       FROM findings f
+       LEFT JOIN evidence e ON e.finding_id = f.id
+       WHERE f.upload_id = $1
+       ORDER BY f.id, e.event_time, e.line_number`,
+      [uploadId]
+    );
+
+    interface SavedFinding {
+      id: string;
+      rule: string;
+      severity: string;
+      ip: string;
+      startTime: string;
+      endTime: string;
+      evidence: {
+        line: number;
+        raw: string;
+        timestamp: string;
+        detail: string;
+        secondaryMatches: string[];
+      }[];
+    }
+
+    const findingsMap = new Map<string, SavedFinding>();
+
+    for (const row of findingsResult.rows) {
+      const key = String(row.database_id);
+
+      if (!findingsMap.has(key)) {
+        findingsMap.set(key, {
+          id: row.id,
+          rule: row.rule,
+          severity: row.severity,
+          ip: row.ip,
+          startTime: row.startTime,
+          endTime: row.endTime,
+          evidence: [],
+        });
+      }
+
+      if (row.line !== null) {
+        findingsMap.get(key)!.evidence.push({
+          line: row.line,
+          raw: row.raw,
+          timestamp: row.timestamp,
+          detail: row.detail,
+          secondaryMatches: row.secondaryMatches,
+        });
+      }
+    }
+
+    res.json({
+      upload: uploadResult.rows[0],
+      findings: Array.from(findingsMap.values()),
+    });
+  } catch (error) {
+    console.error("Failed to retrieve investigation:", error);
+    res.status(500).json({
+      error: "Could not retrieve investigation",
+    });
+  }
+});
+
+
 app.listen(PORT, () => {
   console.log(`Backend running at http://localhost:${PORT}`);
 });
